@@ -2417,7 +2417,7 @@ class Fetch:
         self.metric_pv_calibration_enable = self.get_arg("metric_pv_calibration_enable")
         self.metric_dynamic_load_adjust = self.get_arg("metric_dynamic_load_adjust")
         self.compare_standing_charge_enable = self.get_arg("compare", {}).get("standing_charge_enable", False)
-        self.log("Debug: Compare standing_charge_enable is set to {}".format(self.compare_standing_charge_enable), quiet=False)
+        self.log("Info: Compare standing_charge_enable is set to {}".format(self.compare_standing_charge_enable))
         self.rate_low_threshold = self.get_arg("rate_low_threshold")
         self.rate_high_threshold = self.get_arg("rate_high_threshold")
         self.inverter_soc_reset = self.get_arg("inverter_soc_reset")
