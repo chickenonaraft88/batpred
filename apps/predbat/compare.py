@@ -175,6 +175,36 @@ class Compare:
                 return False
         return True
 
+    def apply_standing_charge_auto_fetch(self, tariff):
+        """
+        When compare.standing_charge_enable is on and this tariff has no explicit
+        config: {metric_standing_charge: ...} override, auto-fetch its standing charge
+        from the Octopus API using rates_import_octopus_url (preferred) or
+        rates_export_octopus_url. Otherwise leaves self.pb.metric_standing_charge as
+        already set by fetch_config()/fetch_sensor_data() (explicit override, or the
+        live global value if this tariff has neither).
+        """
+        pb = self.pb
+        if not getattr(pb, "compare_standing_charge_enable", False):
+            return
+        if "metric_standing_charge" in tariff.get("config", {}):
+            return
+
+        url_key = "rates_import_octopus_url" if tariff.get("rates_import_octopus_url") else "rates_export_octopus_url" if tariff.get("rates_export_octopus_url") else None
+        if not url_key:
+            return
+
+        url = pb.resolve_arg(url_key, tariff[url_key], indirect=False)
+        try:
+            standing_charge = pb.fetch_octopus_standing_charge(url)
+        except ValueError as e:
+            self.log("Warn: Compare tariff {} unable to fetch standing charge: {}".format(tariff.get("id", ""), e))
+            return
+
+        if standing_charge is not None:
+            pb.metric_standing_charge = standing_charge
+            self.log("Compare, auto-fetched standing charge {}p/day for tariff {}".format(standing_charge, tariff.get("id", "")))
+
     def apply_hardware_overrides(self, tariff, my_predbat):
         """
         Apply optional hardware overrides from a tariff definition to model
@@ -315,6 +345,9 @@ class Compare:
         except ValueError as e:
             self.log("Warn fetching rates during comparison of tariff {}: {}".format(tariff, e))
             return {}
+
+        # Auto-fetch the standing charge from Octopus when enabled and not overridden explicitly
+        self.apply_standing_charge_auto_fetch(tariff)
 
         # Reset totals
         my_predbat.cost_today_sofar = 0

@@ -335,6 +335,46 @@ def test_octopus_download_rates(my_predbat):
     else:
         print("✓ Test 12 passed - Missing 'results' key handled")
 
+    # Test 13: fetch_octopus_standing_charge - derives the standing-charges URL and
+    # returns the value at the current minute (compare.py standing-charge auto-fetch, #3775)
+    print("\nTest 13: fetch_octopus_standing_charge - URL derivation and value lookup")
+    my_predbat.octopus_url_cache = {}
+    my_predbat.minutes_now = 90  # 01:30
+    standard_url = "https://api.octopus.energy/v1/products/AGILE-24-04-03/electricity-tariffs/E-1R-AGILE-24-04-03-A/standard-unit-rates/"
+    expected_standing_url = "https://api.octopus.energy/v1/products/AGILE-24-04-03/electricity-tariffs/E-1R-AGILE-24-04-03-A/standing-charges/"
+    standing_rate_data = {0: 45.5, 90: 45.5, 180: 45.5}
+
+    with patch.object(my_predbat, "download_octopus_rates_func", return_value=standing_rate_data) as mock_download:
+        result = my_predbat.fetch_octopus_standing_charge(standard_url)
+
+    if result != 45.5:
+        print(f"✗ Test 13 failed - expected standing charge 45.5, got {result}")
+        failed = True
+    elif mock_download.call_args[0][0] != expected_standing_url:
+        print(f"✗ Test 13 failed - expected URL {expected_standing_url}, got {mock_download.call_args[0][0]}")
+        failed = True
+    else:
+        print("✓ Test 13 passed - standard-unit-rates URL correctly substituted with standing-charges, value returned unscaled")
+
+    # Test 14: fetch_octopus_standing_charge - underlying download failure propagates
+    # (download_octopus_rates raises ValueError when nothing was ever cached for this URL;
+    # compare.py's caller is responsible for catching this, matching fetch_rates()'s handling)
+    print("\nTest 14: fetch_octopus_standing_charge - download failure propagates ValueError")
+    my_predbat.octopus_url_cache = {}
+    raised = False
+
+    with patch.object(my_predbat, "download_octopus_rates_func", return_value={}):
+        try:
+            my_predbat.fetch_octopus_standing_charge(standard_url)
+        except ValueError:
+            raised = True
+
+    if not raised:
+        print("✗ Test 14 failed - expected ValueError to propagate when standing charge download fails with no cache")
+        failed = True
+    else:
+        print("✓ Test 14 passed - ValueError propagates when standing charge download fails with no cache")
+
     if failed:
         print("\n=== Some download_octopus_rates tests FAILED ===")
         return True

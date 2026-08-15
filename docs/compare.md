@@ -175,7 +175,8 @@ This is off by default so that existing comparison history and sensor values are
 Once enabled, for each tariff in `compare_list` the standing charge used is worked out as follows:
 
 1. If the tariff sets `config: {metric_standing_charge: X}` (see [Overriding Predbat configuration per tariff](#overriding-predbat-configuration-per-tariff) above), that value is used.
-2. Otherwise, your global `metric_standing_charge` setting is used, unchanged from today's behaviour.
+2. Otherwise, if the tariff has a `rates_import_octopus_url` (preferred) or `rates_export_octopus_url`, the standing charge is automatically fetched from the Octopus API for that same product/tariff - you don't need to look it up or enter it by hand.
+3. Otherwise, your global `metric_standing_charge` setting is used, unchanged from today's behaviour - this is what a `current`-tariff-style entry (no URL, no override) relies on.
 
 ```yaml
 compare:
@@ -183,11 +184,23 @@ compare:
 compare_list:
   - id: 'current'
     name: 'Current Tariff'
-  - id: 'agile_fixed'
-    name: 'Agile import/Fixed export'
-    rates_import_octopus_url: 'https://api.octopus.energy/v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-{dno_region}/standard-unit-rates/'
+    # No override or URL - uses your live global metric_standing_charge (option 3 above)
+  - id: 'igo_fixed'
+    name: 'Intelligent GO import/Fixed export'
+    rates_import_octopus_url: 'https://api.octopus.energy/v1/products/INTELLI-VAR-24-10-29/electricity-tariffs/E-1R-INTELLI-VAR-24-10-29-{dno_region}/standard-unit-rates/'
+    rates_export_octopus_url: 'https://api.octopus.energy/v1/products/OUTGOING-VAR-24-10-26/electricity-tariffs/E-1R-OUTGOING-VAR-24-10-26-{dno_region}/standard-unit-rates/'
+    # No config override - standing charge is auto-fetched from the INTELLI-VAR-24-10-29 product (option 2 above)
+  - id: 'edf_go_electric'
+    name: 'EDF Go Electric'
+    rates_import:
+      - rate: 8.5
+        start: "00:00:00"
+        end: "05:00:00"
+      - rate: 28.0
+        start: "05:00:00"
+        end: "00:00:00"
     config:
-      metric_standing_charge: 0.60   # this tariff's standing charge in £/day
+      metric_standing_charge: 0.58   # this tariff's standing charge in £/day (option 1 above - manual tariffs have no Octopus URL to auto-fetch from)
 ```
 
 ## Modelling a different battery or inverter

@@ -47,6 +47,10 @@ class _FakePredbat:
         """Stub."""
         pass
 
+    def resolve_arg(self, key, value, indirect=True):
+        """Stub: return the value unchanged, as tariff URLs here are always literal strings."""
+        return value
+
 
 def _make_compare():
     """Return a Compare instance wired to a _FakePredbat, bypassing load_yaml."""
@@ -431,6 +435,103 @@ def test_compare(my_predbat):
         failed += 1
     else:
         print("PASS T13: save=None unaffected by compare.standing_charge_enable")
+
+    # ------------------------------------------------------------------
+    # T14: apply_standing_charge_auto_fetch – flag off leaves metric_standing_charge alone
+    # ------------------------------------------------------------------
+    cmp, pb = _make_compare()
+    pb.compare_standing_charge_enable = False
+    pb.metric_standing_charge = 40.0
+    tariff = {"rates_import_octopus_url": "https://api.octopus.energy/v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-A/standard-unit-rates/"}
+    cmp.apply_standing_charge_auto_fetch(tariff)
+    if pb.metric_standing_charge != 40.0:
+        print("ERROR T14: metric_standing_charge should be unchanged when compare.standing_charge_enable is False, got {}".format(pb.metric_standing_charge))
+        failed += 1
+    else:
+        print("PASS T14: standing_charge_enable off leaves metric_standing_charge unchanged")
+
+    # ------------------------------------------------------------------
+    # T15: apply_standing_charge_auto_fetch – explicit config override wins over auto-fetch
+    # ------------------------------------------------------------------
+    cmp, pb = _make_compare()
+    pb.compare_standing_charge_enable = True
+    pb.metric_standing_charge = 55.0  # set by fetch_config()/fetch_sensor_data() before this call
+    fetch_calls = []
+    pb.fetch_octopus_standing_charge = lambda url: fetch_calls.append(url) or 99.0
+    tariff = {
+        "rates_import_octopus_url": "https://api.octopus.energy/v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-A/standard-unit-rates/",
+        "config": {"metric_standing_charge": 0.55},
+    }
+    cmp.apply_standing_charge_auto_fetch(tariff)
+    if fetch_calls:
+        print("ERROR T15: fetch_octopus_standing_charge should not be called when an explicit config override is set")
+        failed += 1
+    elif pb.metric_standing_charge != 55.0:
+        print("ERROR T15: metric_standing_charge should be left as the explicit override value, got {}".format(pb.metric_standing_charge))
+        failed += 1
+    else:
+        print("PASS T15: explicit config: {metric_standing_charge: ...} override wins over auto-fetch")
+
+    # ------------------------------------------------------------------
+    # T16: apply_standing_charge_auto_fetch – auto-fetch via rates_import_octopus_url (preferred)
+    # ------------------------------------------------------------------
+    cmp, pb = _make_compare()
+    pb.compare_standing_charge_enable = True
+    pb.metric_standing_charge = 55.0
+    fetch_calls = []
+    pb.fetch_octopus_standing_charge = lambda url: fetch_calls.append(url) or 42.0
+    import_url = "https://api.octopus.energy/v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-A/standard-unit-rates/"
+    export_url = "https://api.octopus.energy/v1/products/OUTGOING-VAR-24-10-26/electricity-tariffs/E-1R-OUTGOING-VAR-24-10-26-A/standard-unit-rates/"
+    tariff = {"rates_import_octopus_url": import_url, "rates_export_octopus_url": export_url}
+    cmp.apply_standing_charge_auto_fetch(tariff)
+    if fetch_calls != [import_url]:
+        print("ERROR T16: expected auto-fetch to prefer rates_import_octopus_url, got calls {}".format(fetch_calls))
+        failed += 1
+    elif pb.metric_standing_charge != 42.0:
+        print("ERROR T16: metric_standing_charge should be set to the auto-fetched value, got {}".format(pb.metric_standing_charge))
+        failed += 1
+    else:
+        print("PASS T16: auto-fetch prefers rates_import_octopus_url and sets metric_standing_charge")
+
+    # ------------------------------------------------------------------
+    # T17: apply_standing_charge_auto_fetch – falls back to rates_export_octopus_url when
+    #      the tariff has no import URL
+    # ------------------------------------------------------------------
+    cmp, pb = _make_compare()
+    pb.compare_standing_charge_enable = True
+    pb.metric_standing_charge = 55.0
+    fetch_calls = []
+    pb.fetch_octopus_standing_charge = lambda url: fetch_calls.append(url) or 33.0
+    tariff = {"rates_export_octopus_url": export_url}
+    cmp.apply_standing_charge_auto_fetch(tariff)
+    if fetch_calls != [export_url]:
+        print("ERROR T17: expected auto-fetch to fall back to rates_export_octopus_url, got calls {}".format(fetch_calls))
+        failed += 1
+    elif pb.metric_standing_charge != 33.0:
+        print("ERROR T17: metric_standing_charge should be set to the auto-fetched value, got {}".format(pb.metric_standing_charge))
+        failed += 1
+    else:
+        print("PASS T17: auto-fetch falls back to rates_export_octopus_url when no import URL is set")
+
+    # ------------------------------------------------------------------
+    # T18: apply_standing_charge_auto_fetch – no Octopus URL at all falls back to the live
+    #      global metric_standing_charge (unchanged) - e.g. a "current"-tariff-style entry
+    # ------------------------------------------------------------------
+    cmp, pb = _make_compare()
+    pb.compare_standing_charge_enable = True
+    pb.metric_standing_charge = 55.0
+    fetch_calls = []
+    pb.fetch_octopus_standing_charge = lambda url: fetch_calls.append(url) or 99.0
+    tariff = {"name": "Current Tariff"}
+    cmp.apply_standing_charge_auto_fetch(tariff)
+    if fetch_calls:
+        print("ERROR T18: fetch_octopus_standing_charge should not be called with no Octopus URL on the tariff")
+        failed += 1
+    elif pb.metric_standing_charge != 55.0:
+        print("ERROR T18: metric_standing_charge should fall back to the live global value, got {}".format(pb.metric_standing_charge))
+        failed += 1
+    else:
+        print("PASS T18: no Octopus URL on the tariff falls back to the live global metric_standing_charge")
 
     if failed:
         print("**** compare tests FAILED: {} errors ****\n".format(failed))

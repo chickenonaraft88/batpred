@@ -2304,6 +2304,21 @@ class Octopus:
         self._save_octopus_url_cache_to_storage()
         return pdata
 
+    def fetch_octopus_standing_charge(self, url):
+        """
+        Fetch the current standing charge (in pence/day) for an Octopus product/tariff, given
+        the standard-unit-rates URL for that tariff (same substitution pattern as async_get_day_night_rates).
+
+        Reuses download_octopus_rates() for caching/retry/error handling, so the standing-charges
+        endpoint's value_inc_vat field (already in pence, like the unit rates) does not need rescaling.
+        Returns None if no standing charge is currently valid for this tariff.
+        """
+        standing_url = url.replace("standard-unit-rates", "standing-charges")
+        standing_data = self.download_octopus_rates(standing_url)
+        if not standing_data:
+            return None
+        return standing_data.get(self.minutes_now, standing_data.get(0))
+
     def download_octopus_rates_func(self, url):
         """
         Download octopus rates directly from a URL
