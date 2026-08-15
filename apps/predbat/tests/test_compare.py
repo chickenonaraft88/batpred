@@ -39,7 +39,7 @@ class _FakePredbat:
         self.currency_symbols = ["£", "p"]
         self.comparisons = {}
 
-    def log(self, msg):
+    def log(self, msg, quiet=True):
         """Discard log messages."""
         pass
 
@@ -452,8 +452,9 @@ def test_compare(my_predbat):
 
     # ------------------------------------------------------------------
     # T15: apply_standing_charge_auto_fetch – explicit config override wins over auto-fetch
-    # and is applied directly, in pence, unscaled (metric_standing_charge is not a
-    # registered CONFIG_ITEMS entry, so fetch_config()'s generic override loop can't set it)
+    # and is applied directly, converted from pounds to pence (metric_standing_charge is not
+    # a registered CONFIG_ITEMS entry, so fetch_config()'s generic override loop can't set it),
+    # matching the pounds convention of the global metric_standing_charge apps.yaml key
     # ------------------------------------------------------------------
     cmp, pb = _make_compare()
     pb.compare_standing_charge_enable = True
@@ -462,17 +463,17 @@ def test_compare(my_predbat):
     pb.fetch_octopus_standing_charge = lambda url: fetch_calls.append(url) or 99.0
     tariff = {
         "rates_import_octopus_url": "https://api.octopus.energy/v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-A/standard-unit-rates/",
-        "config": {"metric_standing_charge": 53.94},
+        "config": {"metric_standing_charge": 0.5394},
     }
     cmp.apply_standing_charge_auto_fetch(tariff)
     if fetch_calls:
         print("ERROR T15: fetch_octopus_standing_charge should not be called when an explicit config override is set")
         failed += 1
     elif pb.metric_standing_charge != 53.94:
-        print("ERROR T15: metric_standing_charge should be set to the explicit override value unscaled, got {}".format(pb.metric_standing_charge))
+        print("ERROR T15: metric_standing_charge should be set to the explicit override value converted to pence, got {}".format(pb.metric_standing_charge))
         failed += 1
     else:
-        print("PASS T15: explicit config: {metric_standing_charge: ...} override wins over auto-fetch and is applied unscaled")
+        print("PASS T15: explicit config: {metric_standing_charge: ...} override wins over auto-fetch and is converted from pounds to pence")
 
     # ------------------------------------------------------------------
     # T16: apply_standing_charge_auto_fetch – auto-fetch via rates_import_octopus_url (preferred)

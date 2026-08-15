@@ -200,7 +200,7 @@ compare_list:
         start: "05:00:00"
         end: "00:00:00"
     config:
-      metric_standing_charge: 58.0   # this tariff's standing charge in pence/day (option 1 above - manual tariffs have no Octopus URL to auto-fetch from)
+      metric_standing_charge: 0.58   # this tariff's standing charge in POUNDS/day, same convention as the global metric_standing_charge setting (option 1 above - manual tariffs have no Octopus URL to auto-fetch from)
 ```
 
 ## Modelling a different battery or inverter

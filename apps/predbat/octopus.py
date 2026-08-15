@@ -2316,13 +2316,13 @@ class Octopus:
         standing_url = url.replace("standard-unit-rates", "standing-charges")
         if standing_url == url:
             self.log("Warn: Octopus: fetch_octopus_standing_charge URL {} does not contain 'standard-unit-rates', substitution had no effect - standing charge will likely be wrong".format(url))
-        self.log("Debug: Octopus: fetch_octopus_standing_charge downloading {}".format(standing_url))
+        self.log("Debug: Octopus: fetch_octopus_standing_charge downloading {}".format(standing_url), quiet=False)
         standing_data = self.download_octopus_rates(standing_url)
         if not standing_data:
             self.log("Warn: Octopus: fetch_octopus_standing_charge got no data from {}".format(standing_url))
             return None
         result = standing_data.get(self.minutes_now, standing_data.get(0))
-        self.log("Debug: Octopus: fetch_octopus_standing_charge {} -> {}p/day (minutes_now={})".format(standing_url, result, self.minutes_now))
+        self.log("Debug: Octopus: fetch_octopus_standing_charge {} -> {}p/day (minutes_now={})".format(standing_url, result, self.minutes_now), quiet=False)
         return result
 
     def download_octopus_rates_func(self, url):

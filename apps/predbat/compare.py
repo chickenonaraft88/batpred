@@ -188,21 +188,21 @@ class Compare:
         pb = self.pb
         tariff_id = tariff.get("id", "")
         if not getattr(pb, "compare_standing_charge_enable", False):
-            self.log("Debug: Compare tariff {} standing charge auto-fetch skipped: compare.standing_charge_enable is off".format(tariff_id))
+            self.log("Debug: Compare tariff {} standing charge auto-fetch skipped: compare.standing_charge_enable is off".format(tariff_id), quiet=False)
             return
         if "metric_standing_charge" in tariff.get("config", {}):
-            standing_charge = tariff["config"]["metric_standing_charge"]
+            standing_charge = tariff["config"]["metric_standing_charge"] * 100.0
             pb.metric_standing_charge = standing_charge
-            self.log("Debug: Compare tariff {} using explicit config.metric_standing_charge override: {}p/day".format(tariff_id, standing_charge))
+            self.log("Debug: Compare tariff {} using explicit config.metric_standing_charge override: {}p/day (from {} in apps.yaml)".format(tariff_id, standing_charge, tariff["config"]["metric_standing_charge"]), quiet=False)
             return
 
         url_key = "rates_import_octopus_url" if tariff.get("rates_import_octopus_url") else "rates_export_octopus_url" if tariff.get("rates_export_octopus_url") else None
         if not url_key:
-            self.log("Debug: Compare tariff {} standing charge auto-fetch skipped: no rates_import_octopus_url/rates_export_octopus_url set, using live global metric_standing_charge {}p".format(tariff_id, pb.metric_standing_charge))
+            self.log("Debug: Compare tariff {} standing charge auto-fetch skipped: no rates_import_octopus_url/rates_export_octopus_url set, using live global metric_standing_charge {}p".format(tariff_id, pb.metric_standing_charge), quiet=False)
             return
 
         url = pb.resolve_arg(url_key, tariff[url_key], indirect=False)
-        self.log("Debug: Compare tariff {} fetching standing charge via {} using URL {}".format(tariff_id, url_key, url))
+        self.log("Debug: Compare tariff {} fetching standing charge via {} using URL {}".format(tariff_id, url_key, url), quiet=False)
         try:
             standing_charge = pb.fetch_octopus_standing_charge(url)
         except ValueError as e:
