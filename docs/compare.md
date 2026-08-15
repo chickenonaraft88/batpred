@@ -159,6 +159,37 @@ For example, to model a tariff combined with a higher minimum SoC target:
         best_soc_min: 2.0
 ```
 
+## Including the standing charge
+
+By default, the tariff comparison only looks at unit rates and ignores standing charges, so switching to a tariff with a lower unit rate but a much higher standing charge could look better than it actually is.
+
+You can opt in to including the standing charge in the comparison cost/metric with the `compare:` block in apps.yaml:
+
+```yaml
+compare:
+  standing_charge_enable: True
+```
+
+This is off by default so that existing comparison history and sensor values are not changed unless you explicitly enable it - turning it on will change future comparison numbers compared to before.
+
+Once enabled, for each tariff in `compare_list` the standing charge used is worked out as follows:
+
+1. If the tariff sets `config: {metric_standing_charge: X}` (see [Overriding Predbat configuration per tariff](#overriding-predbat-configuration-per-tariff) above), that value is used.
+2. Otherwise, your global `metric_standing_charge` setting is used, unchanged from today's behaviour.
+
+```yaml
+compare:
+  standing_charge_enable: True
+compare_list:
+  - id: 'current'
+    name: 'Current Tariff'
+  - id: 'agile_fixed'
+    name: 'Agile import/Fixed export'
+    rates_import_octopus_url: 'https://api.octopus.energy/v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-{dno_region}/standard-unit-rates/'
+    config:
+      metric_standing_charge: 0.60   # this tariff's standing charge in £/day
+```
+
 ## Modelling a different battery or inverter
 
 You can model what your costs would look like with a **different battery size, charge rate, or inverter limit** using the hardware override keys.

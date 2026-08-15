@@ -19,6 +19,8 @@ Covers:
 
 from compare import Compare
 from const import MINUTE_WATT
+from prediction import Prediction
+from tests.test_infra import reset_inverter, reset_rates, update_rates_import
 
 
 class _FakePredbat:
@@ -368,6 +370,67 @@ def test_compare(my_predbat):
         failed += 1
     else:
         print("PASS T12: run_all() restores config: overrides inside the per-tariff loop, not just once at the end")
+
+    # ------------------------------------------------------------------
+    # T13: enable_standing_charge gate – compare/compare10 only add the
+    #      standing charge into the metric when compare.standing_charge_enable
+    #      is True (issue #3775); off by default so existing behaviour is
+    #      unaffected when the flag is unset
+    # ------------------------------------------------------------------
+    my_predbat.load_user_config()
+    my_predbat.fetch_config_options()
+    reset_inverter(my_predbat)
+    my_predbat.forecast_minutes = 24 * 60
+    my_predbat.end_record = 24 * 60
+    my_predbat.debug_enable = False
+    my_predbat.soc_max = 10.0
+    my_predbat.soc_kw = 5.0
+    my_predbat.num_inverters = 1
+    my_predbat.reserve = 0.5
+    my_predbat.metric_standing_charge = 45.0
+
+    pv_step = {}
+    load_step = {}
+    for minute in range(0, my_predbat.forecast_minutes, 5):
+        pv_step[minute] = 0
+        load_step[minute] = 0.5 / (60 / 5)
+    my_predbat.load_minutes_step = load_step
+    my_predbat.load_minutes_step10 = load_step
+    my_predbat.pv_forecast_minute_step = pv_step
+    my_predbat.pv_forecast_minute10_step = pv_step
+
+    charge_window_best = []
+    export_window_best = []
+    reset_rates(my_predbat, 10.0, 5.0)
+    update_rates_import(my_predbat, charge_window_best)
+    charge_limit_best = []
+    export_limits_best = []
+
+    def _run_metric(save, standing_charge_enable):
+        """Run a prediction with the given save mode/standing-charge flag and return its cost."""
+        my_predbat.compare_standing_charge_enable = standing_charge_enable
+        my_predbat.prediction = Prediction(my_predbat, pv_step, pv_step, load_step, load_step)
+        cost, *_rest = my_predbat.run_prediction(charge_limit_best, charge_window_best, export_window_best, export_limits_best, False, end_record=my_predbat.end_record, save=save)
+        return cost
+
+    for save_name in ["compare", "compare10"]:
+        cost_disabled = _run_metric(save_name, False)
+        cost_enabled = _run_metric(save_name, True)
+        diff = round(cost_enabled - cost_disabled, 2)
+        if diff != round(my_predbat.metric_standing_charge, 2):
+            print("ERROR T13: save={} expected standing charge {} to be added when enabled, got diff {}".format(save_name, my_predbat.metric_standing_charge, diff))
+            failed += 1
+        else:
+            print("PASS T13: save={} standing charge only added to metric when compare.standing_charge_enable is True".format(save_name))
+
+    # save=None must never add the standing charge, regardless of the flag
+    cost_none_disabled = _run_metric(None, False)
+    cost_none_enabled = _run_metric(None, True)
+    if round(cost_none_enabled - cost_none_disabled, 2) != 0:
+        print("ERROR T13: save=None should never add the standing charge")
+        failed += 1
+    else:
+        print("PASS T13: save=None unaffected by compare.standing_charge_enable")
 
     if failed:
         print("**** compare tests FAILED: {} errors ****\n".format(failed))

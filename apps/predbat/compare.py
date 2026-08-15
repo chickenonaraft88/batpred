@@ -240,6 +240,7 @@ class Compare:
             my_predbat.export_limits_best,
             True,
             end_record=end_record,
+            save="compare10",
         )
         # Work out value of the battery at the start end end of the period to allow for the change in SoC
         metric_start, battery_value_start = my_predbat.compute_metric(end_record, my_predbat.soc_kw, my_predbat.soc_kw, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

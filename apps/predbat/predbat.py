@@ -382,6 +382,7 @@ class PredBat(hass.Hass, Octopus, Energidataservice, Stromligning, Fetch, Plan, 
         self.metric_future_rate_offset_export = 0.0
         self.metric_inday_adjust_damping = 1.0
         self.metric_standing_charge = 0.0
+        self.compare_standing_charge_enable = False
         self.metric_self_sufficiency = 0.0
         self.metric_dynamic_load_adjust = False
         self.metric_pv_calibration_enable = True
