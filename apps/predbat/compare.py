@@ -180,30 +180,40 @@ class Compare:
         When compare.standing_charge_enable is on and this tariff has no explicit
         config: {metric_standing_charge: ...} override, auto-fetch its standing charge
         from the Octopus API using rates_import_octopus_url (preferred) or
-        rates_export_octopus_url. Otherwise leaves self.pb.metric_standing_charge as
-        already set by fetch_config()/fetch_sensor_data() (explicit override, or the
-        live global value if this tariff has neither).
+        rates_export_octopus_url. Otherwise applies the explicit override directly
+        (metric_standing_charge is not a registered CONFIG_ITEMS entry, so the generic
+        fetch_config() override loop cannot apply it), or leaves self.pb.metric_standing_charge
+        at the live global value if this tariff has neither.
         """
         pb = self.pb
+        tariff_id = tariff.get("id", "")
         if not getattr(pb, "compare_standing_charge_enable", False):
+            self.log("Debug: Compare tariff {} standing charge auto-fetch skipped: compare.standing_charge_enable is off".format(tariff_id))
             return
         if "metric_standing_charge" in tariff.get("config", {}):
+            standing_charge = tariff["config"]["metric_standing_charge"]
+            pb.metric_standing_charge = standing_charge
+            self.log("Debug: Compare tariff {} using explicit config.metric_standing_charge override: {}p/day".format(tariff_id, standing_charge))
             return
 
         url_key = "rates_import_octopus_url" if tariff.get("rates_import_octopus_url") else "rates_export_octopus_url" if tariff.get("rates_export_octopus_url") else None
         if not url_key:
+            self.log("Debug: Compare tariff {} standing charge auto-fetch skipped: no rates_import_octopus_url/rates_export_octopus_url set, using live global metric_standing_charge {}p".format(tariff_id, pb.metric_standing_charge))
             return
 
         url = pb.resolve_arg(url_key, tariff[url_key], indirect=False)
+        self.log("Debug: Compare tariff {} fetching standing charge via {} using URL {}".format(tariff_id, url_key, url))
         try:
             standing_charge = pb.fetch_octopus_standing_charge(url)
         except ValueError as e:
-            self.log("Warn: Compare tariff {} unable to fetch standing charge: {}".format(tariff.get("id", ""), e))
+            self.log("Warn: Compare tariff {} unable to fetch standing charge: {}".format(tariff_id, e))
             return
 
         if standing_charge is not None:
             pb.metric_standing_charge = standing_charge
-            self.log("Compare, auto-fetched standing charge {}p/day for tariff {}".format(standing_charge, tariff.get("id", "")))
+            self.log("Compare, auto-fetched standing charge {}p/day for tariff {}".format(standing_charge, tariff_id))
+        else:
+            self.log("Warn: Compare tariff {} standing charge auto-fetch returned no data from {}, leaving metric_standing_charge at {}p".format(tariff_id, url, pb.metric_standing_charge))
 
     def apply_hardware_overrides(self, tariff, my_predbat):
         """

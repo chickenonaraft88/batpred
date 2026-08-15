@@ -562,6 +562,8 @@ class Prediction:
         inverter_loss_recp = 1 / inverter_loss
 
         enable_standing_charge = save and (save in ["best", "base", "base10", "best10", "test", "yesterday", "yesterday10"] or (self.compare_standing_charge_enable and save in ["compare", "compare10"]))
+        if save in ["compare", "compare10"]:
+            self.log("Debug: run_prediction save={} compare_standing_charge_enable={} enable_standing_charge={} metric_standing_charge={}p".format(save, self.compare_standing_charge_enable, enable_standing_charge, self.metric_standing_charge))
         enable_save_stats = save and (save in ["best", "test", "compare", "yesterday"])
         car_enable = self.num_cars > 0
         car_energy_reported_load = self.car_energy_reported_load

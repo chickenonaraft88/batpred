@@ -452,25 +452,27 @@ def test_compare(my_predbat):
 
     # ------------------------------------------------------------------
     # T15: apply_standing_charge_auto_fetch – explicit config override wins over auto-fetch
+    # and is applied directly, in pence, unscaled (metric_standing_charge is not a
+    # registered CONFIG_ITEMS entry, so fetch_config()'s generic override loop can't set it)
     # ------------------------------------------------------------------
     cmp, pb = _make_compare()
     pb.compare_standing_charge_enable = True
-    pb.metric_standing_charge = 55.0  # set by fetch_config()/fetch_sensor_data() before this call
+    pb.metric_standing_charge = 55.0  # live global value before this call
     fetch_calls = []
     pb.fetch_octopus_standing_charge = lambda url: fetch_calls.append(url) or 99.0
     tariff = {
         "rates_import_octopus_url": "https://api.octopus.energy/v1/products/AGILE-24-10-01/electricity-tariffs/E-1R-AGILE-24-10-01-A/standard-unit-rates/",
-        "config": {"metric_standing_charge": 0.55},
+        "config": {"metric_standing_charge": 53.94},
     }
     cmp.apply_standing_charge_auto_fetch(tariff)
     if fetch_calls:
         print("ERROR T15: fetch_octopus_standing_charge should not be called when an explicit config override is set")
         failed += 1
-    elif pb.metric_standing_charge != 55.0:
-        print("ERROR T15: metric_standing_charge should be left as the explicit override value, got {}".format(pb.metric_standing_charge))
+    elif pb.metric_standing_charge != 53.94:
+        print("ERROR T15: metric_standing_charge should be set to the explicit override value unscaled, got {}".format(pb.metric_standing_charge))
         failed += 1
     else:
-        print("PASS T15: explicit config: {metric_standing_charge: ...} override wins over auto-fetch")
+        print("PASS T15: explicit config: {metric_standing_charge: ...} override wins over auto-fetch and is applied unscaled")
 
     # ------------------------------------------------------------------
     # T16: apply_standing_charge_auto_fetch – auto-fetch via rates_import_octopus_url (preferred)
