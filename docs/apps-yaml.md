@@ -341,6 +341,16 @@ Docker users can change the web port for the Predbat web interface by setting **
   web_port: 5052
 ```
 
+By default the `/api/*` JSON endpoints do not send CORS headers, so a web page served from a different origin (e.g. a separate dashboard app) cannot call them from a browser. To allow this, list the origin(s) that are allowed to call the API with **web_cors_origins**:
+
+```yaml
+  web_cors_origins:
+    - "http://localhost:5173"
+    - "https://my-dashboard.example.com"
+```
+
+A single origin can also be given as a plain string, and `"*"` allows any origin. This setting only affects the `/api/*` routes; the HTML pages and apps.yaml editor are unaffected.
+
 ### notify_devices
 
 A list of device names to notify when Predbat sends a notification. The default is just 'notify' which contacts all mobile devices

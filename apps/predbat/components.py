@@ -86,6 +86,7 @@ COMPONENT_LIST = {
         "name": "Web Interface",
         "args": {
             "web_port": {"required": False, "config": "web_port", "default": 5052},
+            "web_cors_origins": {"required": False, "config": "web_cors_origins", "default": []},
         },
         "phase": 0,
     },

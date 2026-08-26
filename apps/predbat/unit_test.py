@@ -115,6 +115,15 @@ from tests.test_web_history_table import run_web_history_table_tests
 from tests.test_web_charts import run_web_charts_tests
 from tests.test_web_chart_grouping import run_web_chart_grouping_tests
 from tests.test_web_entity_unit_resolution import run_web_entity_unit_resolution_tests
+from tests.test_web_cors import (
+    test_web_cors_allowed_origin,
+    test_web_cors_disabled_by_default,
+    test_web_cors_disallowed_origin,
+    test_web_cors_non_api_path_untouched,
+    test_web_cors_normalize_origins,
+    test_web_cors_preflight,
+    test_web_cors_wildcard,
+)
 from tests.test_web_annual import (
     test_web_annual,
     test_web_annual_error_isolation,
@@ -464,6 +473,13 @@ def main():
         ("web_functions", run_web_functions_tests, "Web function unit tests", False),
         ("web_power_flow", run_web_power_flow_tests, "Power flow diagram car charging tests", False),
         ("web_logo_image", run_web_logo_image_tests, "Local logo image route tests (issue #4562)", False),
+        ("web_cors_normalize_origins", test_web_cors_normalize_origins, "Web CORS origin config parsing tests", False),
+        ("web_cors_disabled_by_default", test_web_cors_disabled_by_default, "Web CORS disabled-by-default tests", False),
+        ("web_cors_allowed_origin", test_web_cors_allowed_origin, "Web CORS allowed origin tests", False),
+        ("web_cors_disallowed_origin", test_web_cors_disallowed_origin, "Web CORS disallowed origin tests", False),
+        ("web_cors_non_api_path_untouched", test_web_cors_non_api_path_untouched, "Web CORS non-API route tests", False),
+        ("web_cors_wildcard", test_web_cors_wildcard, "Web CORS wildcard origin tests", False),
+        ("web_cors_preflight", test_web_cors_preflight, "Web CORS OPTIONS preflight tests", False),
         ("web_annual", test_web_annual, "Annual web tab prefill tests", False),
         ("web_annual_form", test_web_annual_form, "Annual web tab form tests", False),
         ("web_annual_fast_mode", test_web_annual_fast_mode, "Annual web tab fast mode tests", False),

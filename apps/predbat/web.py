@@ -298,15 +298,61 @@ class WebInterface(ComponentBase):
     endpoints. Supports plugin endpoint registration.
     """
 
-    def initialize(self, web_port):
+    def initialize(self, web_port, web_cors_origins=None):
         self.default_page = "./dash"
         self.web_port = web_port
         self.default_log = "warnings"
+        self.cors_origins = self._normalize_cors_origins(web_cors_origins)
 
         # Plugin registration system
         self.registered_endpoints = []
 
         self.annual_page = AnnualPage(self)
+
+    @staticmethod
+    def _normalize_cors_origins(web_cors_origins):
+        """Turn the ``web_cors_origins`` apps.yaml setting into a set of origins.
+
+        Accepts a single origin string, a comma-separated string, a list of
+        origin strings, or the literal ``"*"`` to allow any origin. Origins
+        are compared without a trailing slash so ``http://host:5173/`` and
+        ``http://host:5173`` are treated the same.
+        """
+        if not web_cors_origins:
+            return set()
+        if isinstance(web_cors_origins, str):
+            candidates = [item.strip() for item in web_cors_origins.split(",")]
+        else:
+            candidates = list(web_cors_origins)
+        return {candidate.rstrip("/") for candidate in candidates if candidate}
+
+    @web.middleware
+    async def _cors_middleware(self, request, handler):
+        """Add CORS headers to ``/api/*`` responses for configured origins.
+
+        The rest of the dashboard (HTML pages, apps.yaml editor, restart/service
+        POSTs) is left untouched - CORS is opt-in via ``web_cors_origins`` and
+        only ever widens access to the read/write JSON API, never the page
+        routes, so an operator who does not set it keeps today's behaviour.
+        """
+        if not request.path.startswith("/api/") or not self.cors_origins:
+            return await handler(request)
+
+        origin = request.headers.get("Origin")
+        allowed = origin is not None and ("*" in self.cors_origins or origin.rstrip("/") in self.cors_origins)
+
+        if request.method == "OPTIONS":
+            response = web.Response(status=204 if allowed else 403)
+        else:
+            response = await handler(request)
+
+        if allowed:
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Vary"] = "Origin"
+            response.headers["Access-Control-Allow-Credentials"] = "true"
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+            response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+        return response
 
     def register_endpoint(self, path, handler, method="GET"):
         """
@@ -433,7 +479,7 @@ class WebInterface(ComponentBase):
 
     async def start(self):
         # Start the web server
-        app = web.Application()
+        app = web.Application(middlewares=[self._cors_middleware])
         app.router.add_get("/", self.html_default)
         app.router.add_get("/plan", self.html_plan)
         app.router.add_get("/log", self.html_log)
